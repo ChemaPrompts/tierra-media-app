@@ -13,16 +13,18 @@ test('niveles: nivel 1 con 0 XP, nivel 100 con XP_MAX, monótono', () => {
   for (let n = 1; n <= 100; n++) assert.equal(G.levelFromXp(G.xpForLevel(n)), n);
 });
 
-test('puertas: Hobbiton sin requisito, Cricava 3.070 XP (nivel 11), final = XP_MAX', () => {
+test('puertas: Hobbiton sin requisito, Cricava nivel 12 (2.382 XP), final = XP_MAX', () => {
   assert.equal(G.PUERTAS[0].xp, 0);
   const cri = G.PUERTAS.find((h) => h.nombre === 'Cricava');
-  assert.equal(cri.xp, 3070);
-  assert.equal(cri.nivel, 11);
+  assert.equal(cri.xp, 2382);
+  assert.equal(cri.nivel, 12);
+  // Cada puerta pide un nivel completo: su XP es justo el inicio de ese nivel
+  for (const h of G.PUERTAS.slice(1)) assert.equal(h.xp, G.xpForLevel(h.nivel));
   assert.deepEqual(
     G.PUERTAS.slice(1, 3).map((h) => [h.nombre, h.km, h.xp]),
-    [['Bosque Cerrado', 40, 1070], ['Granja de Maggot', 80, 2130]],
+    [['Bosque Cerrado', 40, 842], ['Granja de Maggot', 80, 1812]],
   );
-  assert.equal(XP_MAX, 76400);
+  assert.equal(XP_MAX, 57300);
   assert.equal(G.PUERTAS.at(-1).xp, XP_MAX);
   assert.equal(G.PUERTAS.at(-1).nivel, 100);
   for (let i = 1; i < G.PUERTAS.length; i++) assert.ok(G.PUERTAS[i].xp >= G.PUERTAS[i - 1].xp);
@@ -30,9 +32,9 @@ test('puertas: Hobbiton sin requisito, Cricava 3.070 XP (nivel 11), final = XP_M
 
 test('capKm: sin XP se llega al Bosque Cerrado y se espera allí', () => {
   assert.equal(G.capKm(0), 40);
-  assert.equal(G.capKm(1070), 80);
-  assert.equal(G.capKm(2130), 115);
-  assert.equal(G.capKm(3070), 140);
+  assert.equal(G.capKm(842), 80);
+  assert.equal(G.capKm(1812), 115);
+  assert.equal(G.capKm(2382), 140);
 });
 
 test('pasos con la puerta cerrada no suman más allá del hito', () => {
@@ -64,7 +66,7 @@ test('lleva al Bosque Cerrado y se queda esperando hasta tener el XP', () => {
   let st = G.journeyStatus(s.km, G.totalXp(s.missions));
   assert.ok(st.waiting);
   assert.equal(st.gate.nombre, 'Bosque Cerrado');
-  assert.equal(st.xpMissing, 1070);
+  assert.equal(st.xpMissing, 842);
   // Los pasos se pierden por defecto
   assert.ok(s.lostKm > 0);
   s = G.syncSteps(s, [{ date: '2026-11-18', steps: 100 }]);
@@ -81,7 +83,7 @@ test('con reserva activada, los pasos sobrantes se aplican al abrir la puerta', 
     const date = `2026-12-${String(d).padStart(2, '0')}`;
     for (const m of MISIONES) s = G.toggleMission(s, date, m.id);
   }
-  assert.ok(G.totalXp(s.missions) >= 3070);
+  assert.ok(G.totalXp(s.missions) >= 2382);
   assert.ok(s.km > 115);
 });
 
@@ -117,20 +119,31 @@ test('el estado no se muta al sincronizar ni al marcar', () => {
 });
 
 test('penalización: resta XP pero no baja del inicio del nivel', () => {
-  // Nivel 11 empieza en 2.787 XP. Se llega a 2.900 y el Anillo (−120) deja 2.787.
-  const m = { '2026-01-01': { ejercicio: true } };
-  // Construimos 2.900 XP con días completos + un día parcial
+  // 18 días completos = 2.880 XP; el Anillo (−120) no puede bajar del inicio del nivel.
   const missions = {};
   for (let d = 1; d <= 18; d++) {
     const f = `2026-02-${String(d).padStart(2, '0')}`;
     missions[f] = Object.fromEntries(MISIONES.map((x) => [x.id, true]));
   }
   assert.equal(G.totalXp(missions), 2880);
-  assert.equal(G.levelFromXp(2880), 11);
-  missions['2026-02-19'] = { anillo: true };
-  assert.equal(G.totalXp(missions), 2787);
-  assert.equal(G.levelFromXp(G.totalXp(missions)), 11);
-  assert.ok(m);
+  const nivel = G.levelFromXp(2880);
+  const suelo = G.xpForLevel(nivel);
+  // Dentro del nivel, la penalización resta lo que toca
+  missions['2026-02-19'] = { bebida: true };
+  assert.equal(G.totalXp(missions), Math.max(2880 - 40, suelo));
+  // Un golpe mayor que lo que hay sobre el suelo se queda en el suelo
+  const dosPenal = { ...missions, '2026-02-19': { anillo: true, bebida: true } };
+  assert.equal(G.totalXp(dosPenal), Math.max(2880 - 160, suelo));
+  assert.ok(G.levelFromXp(G.totalXp(dosPenal)) >= nivel);
+  // Si estamos justo en el suelo, no baja nada
+  const enSuelo = {};
+  for (let d = 1; d <= 30; d++) {
+    const f = `2026-03-${String(d).padStart(2, '0')}`;
+    enSuelo[f] = Object.fromEntries(MISIONES.map((x) => [x.id, true]));
+  }
+  const antes = G.totalXp(enSuelo);
+  enSuelo['2026-04-01'] = { anillo: true };
+  assert.ok(G.totalXp(enSuelo) >= G.xpForLevel(G.levelFromXp(antes)));
 });
 
 test('penalización sin nivel previo: nunca baja de 0 y el nivel no baja', () => {

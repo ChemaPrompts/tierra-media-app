@@ -5,9 +5,10 @@
 export const TOTAL_KM = 2865;
 
 // XP acumulado necesario para el nivel 100 (y para llegar al Monte del Destino).
-// Sale de 160 XP/día (las 7 misiones hechas cada día) × 7 = 1.120 XP/semana
-// durante las ~68 semanas que lleva la ruta a ~8.000 pasos al día. Sin margen.
-export const XP_MAX = 76400;
+// Sale de 120 XP/día (ritmo objetivo: las 7 misiones valen 160, pero se asume
+// que no se hacen todas) × 7 = 840 XP/semana durante las ~68 semanas que lleva
+// la ruta a ~8.000 pasos al día. Hacer todas las misiones deja margen de sobra.
+export const XP_MAX = 57300;
 
 // XP acumulado de un nivel n = XP_MAX × (n/100)^EXPONENTE.
 export const EXPONENTE = 1.5;

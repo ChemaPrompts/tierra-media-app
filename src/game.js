@@ -39,12 +39,24 @@ export function levelProgress(xp) {
 export function requiredXp(h) {
   if (h.km <= 0) return 0;
   if (h.final) return XP_MAX;
-  return Math.round((XP_MAX * h.km) / TOTAL_KM / 10) * 10;
+  return (XP_MAX * h.km) / TOTAL_KM;
+}
+
+// Cada puerta pide un nivel completo: el primero cuyo XP cubre el reparto
+// proporcional por kilómetros. Así el cartel ("necesitas el nivel N") y la
+// regla (XP del nivel N) siempre coinciden.
+function nivelDePuerta(h) {
+  if (h.final) return 100;
+  const raw = requiredXp(h);
+  let n = 1;
+  while (xpForLevel(n) < raw) n++;
+  return n;
 }
 
 export const PUERTAS = HITOS.map((h) => {
-  const xp = requiredXp(h);
-  return { ...h, xp, nivel: levelFromXp(xp) };
+  if (h.km <= 0) return { ...h, xp: 0, nivel: 1 };
+  const nivel = nivelDePuerta(h);
+  return { ...h, xp: xpForLevel(nivel), nivel };
 });
 
 // Hasta dónde se puede avanzar con este XP. Se puede llegar a un hito, pero
