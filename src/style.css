@@ -386,3 +386,16 @@ textarea {
   font-size: 14px;
   color: var(--oro);
 }
+
+.para {
+  margin: 0 0 12px;
+  padding-left: 0;
+  list-style: none;
+}
+.para li {
+  margin: 8px 0;
+}
+.para small {
+  display: block;
+  color: var(--suave);
+}

@@ -5,10 +5,11 @@
 export const TOTAL_KM = 2865;
 
 // XP acumulado necesario para el nivel 100 (y para llegar al Monte del Destino).
-// Sale de 120 XP/día (ritmo objetivo: las 7 misiones valen 160, pero se asume
-// que no se hacen todas) × 7 = 840 XP/semana durante las ~68 semanas que lleva
-// la ruta a ~8.000 pasos al día. Hacer todas las misiones deja margen de sobra.
-export const XP_MAX = 57300;
+// Sale de 150 XP/día (ritmo objetivo: las 10 misiones valen 200, pero se asume
+// que no se hacen todas) durante los ~477 días que lleva la ruta a ~8.000
+// pasos al día. Es la misma proporción que antes (120 de 160).
+export const XP_DIA = 150;
+export const XP_MAX = 71600;
 
 // XP acumulado de un nivel n = XP_MAX × (n/100)^EXPONENTE.
 export const EXPONENTE = 1.5;
@@ -55,7 +56,10 @@ export const MISIONES = [
   { id: 'ia', nombre: 'IA', detalle: 'Sesión de curso de IA', xp: 25 },
   { id: 'escritura', nombre: 'Escritura', detalle: 'Has escrito ese día', xp: 20 },
   { id: 'lectura', nombre: 'Lectura', detalle: 'Has leído hoy', xp: 15 },
+  { id: 'diario', nombre: 'Diario', detalle: 'Diario y destacado', xp: 15 },
+  { id: 'meditacion', nombre: 'Meditación', detalle: 'Meditación y silencio', xp: 15 },
   { id: 'agua', nombre: 'Agua', detalle: 'Meta de agua del día', xp: 10 },
+  { id: 'cama', nombre: 'Cama', detalle: 'Cama hecha', xp: 10 },
 ];
 
 // Penalizaciones: se marcan como una tarea y restan XP, pero nunca por debajo
@@ -63,6 +67,15 @@ export const MISIONES = [
 export const PENALIZACIONES = [
   { id: 'bebida', nombre: 'Bebida', detalle: 'Bebida azucarada', xp: 40 },
   { id: 'anillo', nombre: 'Anillo', detalle: 'Uso del anillo', xp: 120 },
+  { id: 'posada', nombre: 'Posada', detalle: 'Comida a domicilio', xp: 40 },
+];
+
+// Pasos del plan PARA, para cuando aparece la tentación.
+export const PARA = [
+  { letra: 'P', titulo: 'Párate y nómbralo', texto: 'Es un impulso, no una orden. Sube, llega a un pico y baja en minutos.' },
+  { letra: 'A', titulo: 'Atiende lo que hay debajo', texto: '¿Agotado, con hambre, solo o enfadado? Cama, comida, alguien o diario.' },
+  { letra: 'R', titulo: 'Respira', texto: 'Dos minutos de respiración.' },
+  { letra: 'A', titulo: 'Aléjate', texto: 'Cambia de habitación o sal. Diez minutos; si sigue igual, otros diez.' },
 ];
 
 // Medallas por días limpios (sin marcar la penalización): primero muy juntas,

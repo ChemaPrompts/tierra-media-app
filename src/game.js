@@ -145,6 +145,22 @@ export function racha(missions, startDate, todayISO, id) {
   return { current, best, ganadas, siguiente, faltan: siguiente - current };
 }
 
+// Regla "nunca dos días seguidos": días desde la última vez que una marca
+// cayó dos días seguidos (o desde el inicio). Una caída suelta no lo reinicia.
+export function sinDosSeguidos(missions, startDate, todayISO, id) {
+  const marcas = new Set(
+    Object.keys(missions || {}).filter((d) => missions[d]?.[id] && d >= startDate && d <= todayISO),
+  );
+  let desde = startDate;
+  for (const d of [...marcas].sort()) {
+    const prev = new Date(`${d}T12:00:00Z`);
+    prev.setUTCDate(prev.getUTCDate() - 1);
+    if (marcas.has(prev.toISOString().slice(0, 10))) desde = d;
+  }
+  const reinicio = desde === startDate ? 0 : 1; // el día de la segunda caída no cuenta
+  return Math.max(0, diasEntre(desde, todayISO) - reinicio);
+}
+
 // Meta de bebida: 35 ml/kg de líquidos totales, menos ~20 % que aporta la
 // comida, y +0,5 L los días de ejercicio.
 export function waterGoalL(weightKg, exerciseDone) {

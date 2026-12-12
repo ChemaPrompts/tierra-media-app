@@ -13,18 +13,18 @@ test('niveles: nivel 1 con 0 XP, nivel 100 con XP_MAX, monótono', () => {
   for (let n = 1; n <= 100; n++) assert.equal(G.levelFromXp(G.xpForLevel(n)), n);
 });
 
-test('puertas: Hobbiton sin requisito, Cricava nivel 12 (2.382 XP), final = XP_MAX', () => {
+test('puertas: Hobbiton sin requisito, Cricava nivel 12 (2.976 XP), final = XP_MAX', () => {
   assert.equal(G.PUERTAS[0].xp, 0);
   const cri = G.PUERTAS.find((h) => h.nombre === 'Cricava');
-  assert.equal(cri.xp, 2382);
+  assert.equal(cri.xp, 2976);
   assert.equal(cri.nivel, 12);
   // Cada puerta pide un nivel completo: su XP es justo el inicio de ese nivel
   for (const h of G.PUERTAS.slice(1)) assert.equal(h.xp, G.xpForLevel(h.nivel));
   assert.deepEqual(
     G.PUERTAS.slice(1, 3).map((h) => [h.nombre, h.km, h.xp]),
-    [['Bosque Cerrado', 40, 842], ['Granja de Maggot', 80, 1812]],
+    [['Bosque Cerrado', 40, 1052], ['Granja de Maggot', 80, 2264]],
   );
-  assert.equal(XP_MAX, 57300);
+  assert.equal(XP_MAX, 71600);
   assert.equal(G.PUERTAS.at(-1).xp, XP_MAX);
   assert.equal(G.PUERTAS.at(-1).nivel, 100);
   for (let i = 1; i < G.PUERTAS.length; i++) assert.ok(G.PUERTAS[i].xp >= G.PUERTAS[i - 1].xp);
@@ -32,9 +32,9 @@ test('puertas: Hobbiton sin requisito, Cricava nivel 12 (2.382 XP), final = XP_M
 
 test('capKm: sin XP se llega al Bosque Cerrado y se espera allí', () => {
   assert.equal(G.capKm(0), 40);
-  assert.equal(G.capKm(842), 80);
-  assert.equal(G.capKm(1812), 115);
-  assert.equal(G.capKm(2382), 140);
+  assert.equal(G.capKm(1052), 80);
+  assert.equal(G.capKm(2264), 115);
+  assert.equal(G.capKm(2976), 140);
 });
 
 test('pasos con la puerta cerrada no suman más allá del hito', () => {
@@ -66,7 +66,7 @@ test('lleva al Bosque Cerrado y se queda esperando hasta tener el XP', () => {
   let st = G.journeyStatus(s.km, G.totalXp(s.missions));
   assert.ok(st.waiting);
   assert.equal(st.gate.nombre, 'Bosque Cerrado');
-  assert.equal(st.xpMissing, 842);
+  assert.equal(st.xpMissing, 1052);
   // Los pasos se pierden por defecto
   assert.ok(s.lostKm > 0);
   s = G.syncSteps(s, [{ date: '2026-11-18', steps: 100 }]);
@@ -78,12 +78,12 @@ test('con reserva activada, los pasos sobrantes se aplican al abrir la puerta', 
   s = G.syncSteps(s, [{ date: '2026-11-17', steps: 200000 }]); // 150 km, tope 40
   assert.equal(s.km, 40);
   assert.ok(s.bankKm > 100);
-  // Hace falta XP: 15 días completos de misiones (160 XP/día) = 3.200
+  // Hace falta XP: 20 días completos de misiones (200 XP/día) = 4.000
   for (let d = 1; d <= 20; d++) {
     const date = `2026-12-${String(d).padStart(2, '0')}`;
     for (const m of MISIONES) s = G.toggleMission(s, date, m.id);
   }
-  assert.ok(G.totalXp(s.missions) >= 2382);
+  assert.ok(G.totalXp(s.missions) >= 2976);
   assert.ok(s.km > 115);
 });
 
@@ -97,12 +97,12 @@ test('el Monte del Destino exige el XP completo para llegar', () => {
   assert.ok(fin.finished);
 });
 
-test('XP: un día completo son 160 y las marcas se pueden quitar', () => {
+test('XP: un día completo son 200 y las marcas se pueden quitar', () => {
   let s = fresh();
   for (const m of MISIONES) s = G.toggleMission(s, '2026-11-17', m.id);
-  assert.equal(G.totalXp(s.missions), 160);
+  assert.equal(G.totalXp(s.missions), 200);
   s = G.toggleMission(s, '2026-11-17', 'ejercicio');
-  assert.equal(G.totalXp(s.missions), 120);
+  assert.equal(G.totalXp(s.missions), 160);
 });
 
 test('meta de agua con 92 kg: 2,6 L y 3,1 L si hay ejercicio', () => {
@@ -119,11 +119,13 @@ test('el estado no se muta al sincronizar ni al marcar', () => {
 });
 
 test('penalización: resta XP pero no baja del inicio del nivel', () => {
-  // 18 días completos = 2.880 XP; el Anillo (−120) no puede bajar del inicio del nivel.
+  // 18 días con las 7 misiones de siempre = 2.880 XP; el Anillo (−120) no puede bajar del inicio del nivel.
+  const viejas = ['ejercicio', 'ingles', 'chino', 'ia', 'escritura', 'lectura', 'agua'];
+  const siete = MISIONES.filter((m) => viejas.includes(m.id));
   const missions = {};
   for (let d = 1; d <= 18; d++) {
     const f = `2026-02-${String(d).padStart(2, '0')}`;
-    missions[f] = Object.fromEntries(MISIONES.map((x) => [x.id, true]));
+    missions[f] = Object.fromEntries(siete.map((x) => [x.id, true]));
   }
   assert.equal(G.totalXp(missions), 2880);
   const nivel = G.levelFromXp(2880);
@@ -156,14 +158,15 @@ test('penalización sin nivel previo: nunca baja de 0 y el nivel no baja', () =>
 
 test('penalización dentro del nivel resta lo justo', () => {
   const missions = {
-    '2026-02-01': Object.fromEntries(MISIONES.map((x) => [x.id, true])), // 160, nivel 3
-    '2026-02-02': Object.fromEntries(MISIONES.map((x) => [x.id, true])), // 320
+    '2026-02-01': Object.fromEntries(MISIONES.map((x) => [x.id, true])), // 200
+    '2026-02-02': Object.fromEntries(MISIONES.map((x) => [x.id, true])), // 400
     '2026-02-03': { bebida: true },
   };
-  const antes = G.xpForLevel(G.levelFromXp(320));
-  assert.equal(G.totalXp(missions), Math.max(320 - 40, antes));
+  const antes = G.xpForLevel(G.levelFromXp(400));
+  assert.equal(G.totalXp(missions), Math.max(400 - 40, antes));
   assert.equal(G.penaltyXp({ bebida: true, anillo: true }), 160);
-  assert.equal(PENALIZACIONES.length, 2);
+  assert.equal(G.penaltyXp({ posada: true }), 40);
+  assert.equal(PENALIZACIONES.length, 3);
 });
 
 test('medallas: escalera y umbrales mensuales', () => {
@@ -241,4 +244,26 @@ test('reiniciar: los pasos que ya había ese día no cuentan, los nuevos sí', (
   assert.ok(Math.abs(s.km - 1.125) < 1e-9);
   s = G.syncSteps(s, [{ date: '2026-11-21', steps: 1000 }]);
   assert.ok(Math.abs(s.km - 1.875) < 1e-9);
+});
+
+test('misiones nuevas: Cama, Diario y Meditación', () => {
+  const ids = Object.fromEntries(MISIONES.map((m) => [m.id, m.xp]));
+  assert.equal(ids.cama, 10);
+  assert.equal(ids.diario, 15);
+  assert.equal(ids.meditacion, 15);
+  assert.equal(MISIONES.length, 10);
+});
+
+test('nunca dos días seguidos: una caída suelta no reinicia, dos seguidas sí', () => {
+  const inicio = '2026-12-01';
+  assert.equal(G.sinDosSeguidos({}, inicio, '2026-12-05', 'posada'), 4);
+  const suelta = { '2026-12-03': { posada: true } };
+  assert.equal(G.sinDosSeguidos(suelta, inicio, '2026-12-05', 'posada'), 4);
+  const alternas = { '2026-12-02': { posada: true }, '2026-12-04': { posada: true } };
+  assert.equal(G.sinDosSeguidos(alternas, inicio, '2026-12-06', 'posada'), 5);
+  const dos = { '2026-12-03': { posada: true }, '2026-12-04': { posada: true } };
+  assert.equal(G.sinDosSeguidos(dos, inicio, '2026-12-04', 'posada'), 0);
+  assert.equal(G.sinDosSeguidos(dos, inicio, '2026-12-07', 'posada'), 2);
+  // Cada marca va por su lado
+  assert.equal(G.sinDosSeguidos(dos, inicio, '2026-12-07', 'anillo'), 6);
 });

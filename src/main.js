@@ -1,7 +1,7 @@
 import './style.css';
 import { cargar, guardar } from './storage.js';
 import * as G from './game.js';
-import { MISIONES, PENALIZACIONES } from './data.js';
+import { MISIONES, PENALIZACIONES, PARA } from './data.js';
 import * as P from './steps.js';
 
 const $ = (s) => document.querySelector(s);
@@ -17,6 +17,8 @@ let sync = { ok: null, texto: 'Aún sin sincronizar', falta: false };
 let ocupado = false;
 let irAlActual = true;
 let backupTexto = '';
+let paraFin = 0; // fin del temporizador PARA (ms), 0 si no está en marcha
+let paraReloj = null;
 
 const hoy = () => P.fechaLocal();
 const ayer = () => {
@@ -163,23 +165,64 @@ function vistaMisiones() {
 
 function vistaMedallas() {
   const r = G.racha(state.missions, state.startDate, hoy(), marca);
+  const dosSeguidos = G.sinDosSeguidos(state.missions, state.startDate, hoy(), marca);
   const dias = (n) => (n === 1 ? '1 día' : `${n} días`);
-  const titulo = marca === 'anillo' ? 'Días sin el anillo' : 'Días sin bebida';
+  const pen = PENALIZACIONES.find((p) => p.id === marca) || PENALIZACIONES[0];
+  const titulo = `Días sin ${pen.nombre.toLowerCase()}`;
   const ganadas = r.ganadas.length
     ? r.ganadas.map((d) => `<span class="medalla">🏅 ${G.etiquetaMedalla(d)}</span>`).join('')
     : '<span class="nota">Aún no hay medallas.</span>';
+  const chips = PENALIZACIONES.map(
+    (p) => `<button data-marca="${p.id}" class="${marca === p.id ? 'activo' : ''}">${p.nombre}</button>`,
+  ).join('');
   return `
-    <div class="chips">
-      <button data-marca="anillo" class="${marca === 'anillo' ? 'activo' : ''}">Anillo</button>
-      <button data-marca="bebida" class="${marca === 'bebida' ? 'activo' : ''}">Bebida</button>
-    </div>
+    <div class="chips">${chips}</div>
     <section class="tarjeta centro">
       <small>${titulo}</small>
       <div class="gran">${r.current}</div>
       <p class="nota">Mejor racha: ${dias(r.best)}</p>
+      <p class="nota">Sin dos días seguidos: ${dias(dosSeguidos)}</p>
       <p>Siguiente medalla: <b>${G.etiquetaMedalla(r.siguiente)}</b> · faltan ${dias(r.faltan)}</p>
     </section>
-    <section class="tarjeta"><h3>Conseguidas</h3><div class="medallas">${ganadas}</div></section>`;
+    <section class="tarjeta"><h3>Conseguidas</h3><div class="medallas">${ganadas}</div></section>
+    ${tarjetaPara()}`;
+}
+
+function tarjetaPara() {
+  const pasos = PARA.map(
+    (p) => `<li><b>${p.letra}</b> · <b>${p.titulo}.</b> <small>${p.texto}</small></li>`,
+  ).join('');
+  const resto = Math.max(0, paraFin - Date.now());
+  let reloj;
+  if (paraFin && resto > 0) {
+    const m = Math.floor(resto / 60000);
+    const sg = String(Math.floor((resto % 60000) / 1000)).padStart(2, '0');
+    reloj = `<div class="gran">${m}:${sg}</div><button data-accion="para-parar">Parar</button>`;
+  } else if (paraFin) {
+    reloj = `<p>Han pasado 10 minutos. Si sigue igual de fuerte, otros 10.</p>
+      <button data-accion="para-empezar">Otros 10 minutos</button>`;
+  } else {
+    reloj = '<button data-accion="para-empezar">Empezar 10 minutos</button>';
+  }
+  return `<section class="tarjeta"><h3>PARA</h3><ol class="para">${pasos}</ol>
+    <div class="centro">${reloj}</div></section>`;
+}
+
+function arrancarPara() {
+  paraFin = Date.now() + 10 * 60 * 1000;
+  clearInterval(paraReloj);
+  paraReloj = setInterval(() => {
+    if (Date.now() >= paraFin) {
+      clearInterval(paraReloj);
+      paraReloj = null;
+      try {
+        navigator.vibrate?.([400, 200, 400]);
+      } catch {
+        /* sin vibración */
+      }
+    }
+    if (vista === 'medallas') pintarVista();
+  }, 1000);
 }
 
 function vistaAjustes() {
@@ -219,7 +262,7 @@ function vistaAjustes() {
       <p class="nota">Borra el progreso, las misiones y vuelve a Hobbiton.</p>
       <button data-accion="reiniciar">Reiniciar el viaje</button>
     </section>
-    <p class="nota centro">Tierra Media v0.2</p>`;
+    <p class="nota centro">Tierra Media v0.3</p>`;
 }
 
 // ---------- Pasos ----------
@@ -295,7 +338,15 @@ document.addEventListener('change', async (ev) => {
 });
 
 async function accion(nombre) {
-  if (nombre === 'sync') await sincronizar(false);
+  if (nombre === 'para-empezar') {
+    arrancarPara();
+    pintar();
+  } else if (nombre === 'para-parar') {
+    clearInterval(paraReloj);
+    paraReloj = null;
+    paraFin = 0;
+    pintar();
+  } else if (nombre === 'sync') await sincronizar(false);
   else if (nombre === 'permiso') await sincronizar(true);
   else if (nombre === 'guardar-peso') {
     const v = parseFloat($('#pesoInicial').value);
